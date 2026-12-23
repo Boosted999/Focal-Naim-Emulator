@@ -7,6 +7,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$uiLang = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName
+function StageMsg([string]$Ko, [string]$Ja, [string]$Fr, [string]$De, [string]$En) {
+    if ($uiLang -eq 'ko') { return $Ko }
+    if ($uiLang -eq 'ja') { return $Ja }
+    if ($uiLang -eq 'fr') { return $Fr }
+    if ($uiLang -eq 'de') { return $De }
+    return $En
+}
 try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch {}
 $runtime = Join-Path $PSScriptRoot '.runtime'
 $sdk = Join-Path $runtime 'sdk'
@@ -619,7 +627,7 @@ switch ($Action) {
             if (-not $serial) {
                 Stop-ProjectAudio
                 Stop-ProjectBridge
-                Set-LauncherStage 15 '에뮬레이터 시작 중…'
+                Set-LauncherStage 15 (StageMsg '에뮬레이터 시작 중…' 'エミュレーターを起動中…' 'Démarrage de l''émulateur…' 'Emulator wird gestartet…' 'Starting emulator…')
                 if (-not @(Get-ProjectEmulator).Count) {
                     Get-ChildItem -LiteralPath $avdData -Filter '*.lock' -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
                 }
@@ -641,26 +649,26 @@ switch ($Action) {
                         }
                     }
                     if (-not $bridgeStarted -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Temp\netsim.ini'))) {
-                        Set-LauncherStage 35 '블루투스 중계기 준비 중…'
+                        Set-LauncherStage 35 (StageMsg '블루투스 중계기 준비 중…' 'Bluetooth中継器を準備中…' 'Préparation du relais Bluetooth…' 'Bluetooth-Relay wird vorbereitet…' 'Preparing Bluetooth relay…')
                         Start-ProjectBridge
                         $bridgeStarted = $true
-                        Set-LauncherStage 55 'Android 부팅 완료 대기 중…'
+                        Set-LauncherStage 55 (StageMsg 'Android 부팅 완료 대기 중…' 'Androidの起動完了を待機中…' 'Attente du démarrage d''Android…' 'Warten auf Android-Start…' 'Waiting for Android to boot…')
                         $bootStageSet = $true
                     }
                     if (-not $serial) { $serial = Get-BathysSerial }
                     if ($serial -and -not $bootStageSet -and $bridgeStarted) {
-                        Set-LauncherStage 60 'Android 부팅 완료 대기 중…'
+                        Set-LauncherStage 60 (StageMsg 'Android 부팅 완료 대기 중…' 'Androidの起動完了を待機中…' 'Attente du démarrage d''Android…' 'Warten auf Android-Start…' 'Waiting for Android to boot…')
                         $bootStageSet = $true
                     }
                     if ($serial -and (Test-GuestBootCompleted $serial)) {
                         if (-not $bridgeStarted) {
-                            Set-LauncherStage 45 '블루투스 중계기 준비 중…'
+                            Set-LauncherStage 45 (StageMsg '블루투스 중계기 준비 중…' 'Bluetooth中継器を準備中…' 'Préparation du relais Bluetooth…' 'Bluetooth-Relay wird vorbereitet…' 'Preparing Bluetooth relay…')
                             Start-ProjectBridge
                             $bridgeStarted = $true
                         }
-                        Set-LauncherStage 75 'Bathys 블루투스 연결 중…'
+                        Set-LauncherStage 75 (StageMsg 'Bathys 블루투스 연결 중…' 'BathysにBluetooth接続中…' 'Connexion Bluetooth au Bathys…' 'Bluetooth-Verbindung zum Bathys…' 'Connecting Bathys over Bluetooth…')
                         Ensure-BathysGuestPairedAndConnected $serial
-                        Set-LauncherStage 90 '공식 앱 및 Bathys 화면 여는 중…'
+                        Set-LauncherStage 90 (StageMsg '공식 앱 및 Bathys 화면 여는 중…' '公式アプリとBathys画面を開いています…' 'Ouverture de l''application officielle…' 'Offizielle App wird geöffnet…' 'Opening official app and Bathys…')
                         Open-BathysApp $serial
                         Start-ProjectAudio $serial
                         $tileDeadline = [DateTime]::UtcNow.AddSeconds(5)
@@ -671,7 +679,7 @@ switch ($Action) {
                             }
                             Start-Sleep -Milliseconds 400
                         }
-                        Set-LauncherStage 100 '공식 앱 실행 중'
+                        Set-LauncherStage 100 (StageMsg '공식 앱 실행 중' '公式アプリ実行中' 'Application officielle en cours' 'Offizielle App läuft' 'Official app running')
                         return
                     }
                     if ($bootProcess -and $bootProcess.HasExited) { throw 'The Android Emulator stopped. See .runtime\android-launch.log.' }
@@ -745,7 +753,7 @@ switch ($Action) {
         Stop-ProjectBridge
         Start-ProjectBridge
         if (@(Get-ProjectBridge).Count -eq 0) {
-            throw '블루투스 중계기를 다시 시작하지 못했습니다. (.runtime\bridge\bridge.err.log 확인)'
+            throw (StageMsg '블루투스 중계기를 다시 시작하지 못했습니다. (.runtime\bridge\bridge.err.log 확인)' 'Bluetooth中継器を再起動できませんでした。(.runtime\bridge\bridge.err.log を確認)' 'Impossible de redémarrer le relais Bluetooth. (Voir .runtime\bridge\bridge.err.log)' 'Bluetooth-Relay konnte nicht neu gestartet werden. (Siehe .runtime\bridge\bridge.err.log)' 'Failed to restart Bluetooth relay. (See .runtime\bridge\bridge.err.log)')
         }
         $serial = Get-BathysSerial
         if ($serial) {
