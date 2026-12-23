@@ -1,0 +1,5 @@
+.runtime/*
+!.runtime/focal-naim.ico
+*.lnk
+__pycache__/
+*.pyc
