@@ -204,7 +204,21 @@ function Start-ProjectAudio([string]$Serial) {
     }
 }
 
+function Wait-ProjectBridgeReady {
+    $outLog = Join-Path $runtime 'bridge\bridge.log'
+    if (@(Get-ProjectBridge).Count -eq 0) { return }
+    $readyUntil = [DateTime]::UtcNow.AddSeconds(20)
+    while ([DateTime]::UtcNow -lt $readyUntil) {
+        if ((Test-Path -LiteralPath $outLog) -and (Select-String -LiteralPath $outLog -SimpleMatch 'Bridge ready' -Quiet -ErrorAction SilentlyContinue)) {
+            return
+        }
+        if (@(Get-ProjectBridge).Count -eq 0) { return }
+        Start-Sleep -Milliseconds 150
+    }
+}
+
 function Start-ProjectBridge {
+    param([switch]$NoWaitReady)
     $pythonExe = Join-Path $runtime 'python\tools\python.exe'
     $bridgeScript = Join-Path $PSScriptRoot 'bathys_app_bridge.py'
     $modules = Join-Path $runtime 'diagnostics\bleak'
@@ -229,7 +243,7 @@ function Start-ProjectBridge {
                 }
             }
         }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 150
     }
     if (-not $port) { return }
 
@@ -254,13 +268,15 @@ function Start-ProjectBridge {
     )
     $proc = Start-Process -FilePath $pythonExe -ArgumentList $args -WindowStyle Hidden -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 
-    $readyUntil = [DateTime]::UtcNow.AddSeconds(20)
-    while ([DateTime]::UtcNow -lt $readyUntil) {
-        if ($proc.HasExited) { break }
-        if ((Test-Path -LiteralPath $outLog) -and (Select-String -LiteralPath $outLog -SimpleMatch 'Bridge ready' -Quiet -ErrorAction SilentlyContinue)) {
-            break
+    if (-not $NoWaitReady) {
+        $readyUntil = [DateTime]::UtcNow.AddSeconds(20)
+        while ([DateTime]::UtcNow -lt $readyUntil) {
+            if ($proc.HasExited) { break }
+            if ((Test-Path -LiteralPath $outLog) -and (Select-String -LiteralPath $outLog -SimpleMatch 'Bridge ready' -Quiet -ErrorAction SilentlyContinue)) {
+                break
+            }
+            Start-Sleep -Milliseconds 150
         }
-        Start-Sleep -Milliseconds 400
     }
 }
 
@@ -596,6 +612,19 @@ switch ($Action) {
             $avdConfig = Join-Path $avdData 'config.ini'
             $configuration = Get-Content -Raw -LiteralPath $avdConfig -Encoding UTF8
             $configuration = [regex]::Replace($configuration, '(?m)^hw\.keyboard=no\r?$', 'hw.keyboard=yes')
+            foreach ($setting in @(
+                @{ Key = 'hw.ramSize'; Value = '3G' },
+                @{ Key = 'hw.gpu.enabled'; Value = 'yes' },
+                @{ Key = 'hw.gpu.mode'; Value = 'auto' }
+            )) {
+                $pattern = "(?m)^$([regex]::Escape($setting.Key))=.*\r?$"
+                $replacement = "$($setting.Key)=$($setting.Value)"
+                if ($configuration -match $pattern) {
+                    $configuration = [regex]::Replace($configuration, $pattern, $replacement)
+                } else {
+                    $configuration = $configuration.TrimEnd() + "`n$replacement`n"
+                }
+            }
             [IO.File]::WriteAllText($avdConfig, $configuration, [Text.UTF8Encoding]::new($false))
         }
         Repair-AvdLocation
@@ -650,7 +679,7 @@ switch ($Action) {
                     }
                     if (-not $bridgeStarted -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Temp\netsim.ini'))) {
                         Set-LauncherStage 35 (StageMsg '블루투스 중계기 준비 중…' 'Bluetooth中継器を準備中…' 'Préparation du relais Bluetooth…' 'Bluetooth-Relay wird vorbereitet…' 'Preparing Bluetooth relay…')
-                        Start-ProjectBridge
+                        Start-ProjectBridge -NoWaitReady
                         $bridgeStarted = $true
                         Set-LauncherStage 55 (StageMsg 'Android 부팅 완료 대기 중…' 'Androidの起動完了を待機中…' 'Attente du démarrage d''Android…' 'Warten auf Android-Start…' 'Waiting for Android to boot…')
                         $bootStageSet = $true
@@ -665,6 +694,8 @@ switch ($Action) {
                             Set-LauncherStage 45 (StageMsg '블루투스 중계기 준비 중…' 'Bluetooth中継器を準備中…' 'Préparation du relais Bluetooth…' 'Bluetooth-Relay wird vorbereitet…' 'Preparing Bluetooth relay…')
                             Start-ProjectBridge
                             $bridgeStarted = $true
+                        } else {
+                            Wait-ProjectBridgeReady
                         }
                         Set-LauncherStage 75 (StageMsg 'Bathys 블루투스 연결 중…' 'BathysにBluetooth接続中…' 'Connexion Bluetooth au Bathys…' 'Bluetooth-Verbindung zum Bathys…' 'Connecting Bathys over Bluetooth…')
                         Ensure-BathysGuestPairedAndConnected $serial
