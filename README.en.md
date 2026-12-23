@@ -27,7 +27,7 @@ Use the official **Focal & Naim** Android app on Windows to control your physica
    - Takes roughly **2–5 minutes** depending on internet speed (temporary download archives are automatically deleted when finished).
    - Creates **`Focal & Naim`** shortcuts on both your Desktop and inside the folder.
 2. **Launch the `Focal & Naim` shortcut**
-   - Turn on your Bathys first. *(If your phone's Bluetooth is holding the Bathys BLE link, temporarily turn Bluetooth off on your phone for the initial connection.)*
+   - **Prepare Bathys BEFORE launching**: Switch Bathys to **ON (Bluetooth mode)** first (Bluetooth is off in USB-DAC mode), and temporarily turn off phone Bluetooth or close the mobile Focal & Naim app so the phone isn't holding the single BLE slot. *(Turning Bathys on mid-launch may miss the initial discovery window and fail to connect.)*
    - On first run (when the official app isn't installed yet), the emulator automatically opens the official **Focal & Naim** page on Google Play.
    - *Note*: Windows Firewall may show an alert for `adb.exe` on first launch. It only communicates over local loopback (`127.0.0.1:5038`), so clicking either **Allow** or **Cancel** works fine.
 3. **Sign in to Google Play and install the official app (one-time)**

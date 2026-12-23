@@ -27,7 +27,7 @@ Steuern Sie Ihren **Focal Bathys (OG)** unter Windows mit der offiziellen **Foca
    - Dauert je nach Internetverbindung ca. **2–5 Minuten** (temporäre Download-Dateien werden anschließend automatisch gelöscht).
    - Erstellt die Verknüpfungen **`Focal & Naim`** auf dem Desktop und im Programmordner.
 2. **Verknüpfung `Focal & Naim` starten**
-   - Schalten Sie den Bathys vorher ein. *(Falls Ihr Smartphone die BLE-Verbindung belegt, schalten Sie Bluetooth am Handy für die erste Verbindung kurz aus.)*
+   - **Bathys VOR dem Start vorbereiten**: Stellen Sie den Schalter zuerst auf **ON (Bluetooth-Modus)** (im USB-DAC-Modus ist Bluetooth deaktiviert) und schalten Sie Bluetooth am Smartphone kurz aus bzw. schließen Sie die mobile Focal & Naim App, damit die einzige BLE-Verbindung frei ist. *(Wird der Bathys erst während des Starts eingeschaltet, kann das Suchfenster verpasst werden.)*
    - Solange die offizielle App noch nicht installiert ist, öffnet der Emulator automatisch die offizielle **Focal & Naim**-Seite im Google Play Store.
    - *Hinweis*: Beim ersten Start kann die Windows-Firewall für `adb.exe` eine Abfrage zeigen. Da `adb.exe` nur lokal über Loopback (`127.0.0.1:5038`) kommuniziert, funktioniert sowohl **Zulassen** als auch **Abbrechen** problemlos.
 3. **Bei Google Play anmelden und die offizielle App einmalig installieren**

@@ -27,7 +27,7 @@ Utilisez l’application Android officielle **Focal & Naim** sur Windows pour pi
    - Durée : environ **2 à 5 minutes** selon la connexion internet (les archives temporaires sont automatiquement supprimées à la fin).
    - Crée les raccourcis **`Focal & Naim`** sur le Bureau et dans le dossier.
 2. **Lancez le raccourci `Focal & Naim`**
-   - Allumez votre Bathys au préalable. *(Si le Bluetooth de votre smartphone maintient la connexion BLE du casque, désactivez-le temporairement pour la première association.)*
+   - **Préparez le Bathys AVANT de lancer le raccourci** : passez le commutateur sur **ON (mode Bluetooth)** (le Bluetooth est coupé en mode USB-DAC), et désactivez temporairement le Bluetooth du smartphone ou fermez l’application mobile Focal & Naim afin de libérer la connexion BLE unique. *(Allumer le casque en cours de démarrage peut faire manquer la détection initiale.)*
    - Au premier lancement (tant que l’application officielle n’est pas installée), l’émulateur ouvre automatiquement la page officielle **Focal & Naim** sur Google Play.
    - *Remarque* : le pare-feu Windows peut afficher une alerte pour `adb.exe` au premier lancement. Celui-ci communique uniquement en local (`127.0.0.1:5038`) : cliquer sur **Autoriser** ou **Annuler** fonctionne tout aussi bien.
 3. **Connectez-vous à Google Play et installez l’application officielle (une seule fois)**
