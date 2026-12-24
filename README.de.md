@@ -3,7 +3,7 @@
 # Focal & Naim Portable (Bathys OG PC Control)
 
 > [!NOTE]
-> **Beta-Version (`v0.1 Beta`)**
+> **Beta-Version (`v0.1.1 Beta`)**
 > - **Kein schnelles Mehrfachklicken**: Durch den Android-Emulator + BLE-Relay und die Rückbestätigung des Bathys (Senden → Bestätigung → Statusabruf) entsteht eine leichte Eingabeverzögerung. **Drücken Sie LED-, ANC- und EQ-Tasten nicht hektisch hintereinander, sondern lassen Sie ca. 0,5–1 Sekunde Pause dazwischen.**
 > - **Empfohlenes Bluetooth-Setup**: **Bluetooth 5.0+** empfohlen. Bei kompakten USB-Bluetooth-Dongles (z. B. Realtek RTL8761B) empfiehlt sich ein **Front-USB-2.0-Anschluss (schwarz)**, um 2,4-GHz-Störungen durch USB 3.0 zu vermeiden.
 
