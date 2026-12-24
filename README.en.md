@@ -2,6 +2,10 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
+> [!WARNING]
+> **Update in progress.**
+> We are currently improving first-time auto-pairing and compatibility with certain USB Bluetooth dongles. An updated release will be pushed once testing is complete.
+
 Use the official **Focal & Naim** Android app on Windows to control your physical **Focal Bathys (OG)** over your PC's standard Windows Bluetooth (built-in or generic USB BT adapter, BLE) — **no WinUSB driver swap or emulator-dedicated passthrough dongle required**.
 
 - **Keep BTD 600 / PC audio uninterrupted**: Control battery readout, active codec (`aptX Adaptive`), 5-band EQ, ANC modes, LED, and Mimi Sound Personalization without Classic Bluetooth multipoint crackling.

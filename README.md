@@ -2,6 +2,10 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
+> [!WARNING]
+> **현재 업데이트 작업 중입니다.**
+> 최초 실행 자동 페어링 및 일부 USB 블루투스 동글 호환성 개선 작업을 진행 중입니다. 검증이 끝나는 대로 곧 업데이트할 예정이니 잠시만 기다려 주세요.
+
 Windows PC에서 **WinUSB 드라이버 교체나 에뮬레이터 전용 동글 없이**, PC의 일반 Windows 블루투스(내장 또는 일반 USB 동글, BLE) 그대로 실물 **Focal Bathys (OG)**를 공식 **Focal & Naim** Android 앱에 연결해 사용하는 **격리형 포터블 패키지**입니다.
 
 - **BTD600 등 PC 오디오 재생을 유지한 채** 배터리, 활성 코덱(`aptX Adaptive`), 5밴드 EQ, ANC, LED, Mimi 사운드 개인화 기능을 사용할 수 있습니다.

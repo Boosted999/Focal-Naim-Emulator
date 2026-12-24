@@ -2,6 +2,10 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
+> [!WARNING]
+> **現在アップデート作業中です。**
+> 初回起動時の自動ペアリングおよび一部 USB Bluetooth ドングルとの互換性改善を行っています。検証が完了次第、まもなくアップデートを公開予定です。
+
 Windows PCで**WinUSBドライバーの置き換えやエミュレーター専用パススルー用ドングルなしに**、PCの標準Windows Bluetooth（内蔵または汎用USBアダプター、BLE）のまま実機の **Focal Bathys (OG)** を公式 **Focal & Naim** Androidアプリから操作できる**完全隔離型ポータブルパッケージ**です。
 
 - **BTD 600等のPC音声再生を維持したまま**、バッテリー残量・動作コーデック（`aptX Adaptive`）・5バンドEQ・ANCモード・LED・Mimiサウンドパーソナライゼーションを操作できます（Classicマルチポイントによる音切れ・ノイズも回避）。
