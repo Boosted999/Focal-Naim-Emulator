@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Check', 'InstallAndroid', 'CreateAvd', 'StartAppTest', 'OpenFocal', 'ProbeController', 'StartFocal', 'StopFocal', 'RestartBridge')]
+    [ValidateSet('Check', 'InstallAndroid', 'CreateAvd', 'StartAppTest', 'OpenFocal', 'ProbeController', 'StartFocal', 'StopFocal', 'RestartBridge', 'ShowFirstRunGuide')]
     [string]$Action = 'StartFocal',
     [switch]$Headless
 )
@@ -164,6 +164,34 @@ function Stop-ProjectAudio {
     foreach ($proc in @(Get-ProjectAudio)) {
         try { Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
     }
+}
+
+function Get-ProjectGuide {
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.ProcessId -ne $PID -and
+            $_.CommandLine -and
+            $_.CommandLine -match 'BathysPortable\.ps1"?\s+-Action\s+ShowFirstRunGuide(?:\s|$)'
+        }
+}
+
+function Stop-FirstRunGuide {
+    foreach ($proc in @(Get-ProjectGuide)) {
+        try { Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
+    }
+}
+
+function Start-FirstRunGuide {
+    if (@(Get-ProjectGuide).Count -gt 0) { return }
+    $args = @(
+        '-NoProfile',
+        '-STA',
+        '-ExecutionPolicy', 'Bypass',
+        '-WindowStyle', 'Hidden',
+        '-File', "`"$PSCommandPath`"",
+        '-Action', 'ShowFirstRunGuide'
+    )
+    Start-Process -FilePath 'powershell.exe' -ArgumentList $args -WindowStyle Hidden | Out-Null
 }
 
 function Start-ProjectAudio([string]$Serial) {
@@ -559,17 +587,6 @@ function Open-BathysApp([string]$Serial) {
         if ($appNotInstalled) {
             & $adb -P 5038 -s $Serial shell am start -W -a android.intent.action.VIEW -d "market://details?id=$package" -p com.android.vending 2>&1 | Out-Null
             $launchCode = $LASTEXITCODE
-            try {
-                Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
-                $guideMsg = StageMsg `
-                    "처음 실행입니다.`r`n`r`n1. 열린 Google Play 스토어에 로그인한 뒤 'Focal & Naim' 공식 앱을 검색해 설치하세요.`r`n2. 설치 후 앱을 한 번 열어 약관 동의 및 블루투스(근처 기기) 권한을 허용하고, 초기 화면에서 [Skip] / [Use Existing Products](기존 제품 사용)를 눌러 메인 화면까지 들어가세요.`r`n3. 완료되면 에뮬레이터 창을 닫고(X), 바탕화면의 [Focal & Naim] 바로가기를 다시 실행하세요." `
-                    "初回起動です。`r`n`r`n1. 開いた Google Play ストアにログインし、「Focal & Naim」公式アプリを検索してインストールしてください。`r`n2. インストール後にアプリを一度開き、利用規約の同意・Bluetooth(付近のデバイス)権限を許可して、初期画面で [Skip] / [Use Existing Products] を押してメイン画面まで進んでください。`r`n3. 完了したらエミュレーターを閉じ(X)、デスクトップの [Focal & Naim] ショートカットを再起動してください。" `
-                    "Premier lancement.`r`n`r`n1. Connectez-vous au Google Play Store, puis recherchez et installez l'application officielle 'Focal & Naim'.`r`n2. Ouvrez l'application une fois, acceptez les conditions et l'autorisation Bluetooth (appareils à proximité), puis choisissez [Skip] / [Use Existing Products] jusqu'à l'écran principal.`r`n3. Fermez ensuite l'émulateur (X) et relancez le raccourci [Focal & Naim] du Bureau." `
-                    "Erster Start.`r`n`r`n1. Melden Sie sich im Google Play Store an und suchen sowie installieren Sie die offizielle App 'Focal & Naim'.`r`n2. Öffnen Sie die App einmal, stimmen Sie den Bedingungen sowie der Bluetooth-Berechtigung (Geräte in der Nähe) zu und wählen Sie [Skip] / [Use Existing Products] bis zum Hauptbildschirm.`r`n3. Schließen Sie danach den Emulator (X) und starten Sie die Desktop-Verknüpfung [Focal & Naim] erneut." `
-                    "First-time setup.`r`n`r`n1. Sign in to the Google Play Store, then search for and install the official 'Focal & Naim' app.`r`n2. Open the app once, accept the terms and Nearby Devices (Bluetooth) permission, and select [Skip] / [Use Existing Products] to reach the main screen.`r`n3. Then close the emulator window (X) and relaunch the [Focal & Naim] Desktop shortcut."
-                $guideTitle = StageMsg 'Focal & Naim 첫 실행 안내' 'Focal & Naim 初回案内' 'Focal & Naim - Première configuration' 'Focal & Naim - Ersteinrichtung' 'Focal & Naim First-Time Setup'
-                [void][System.Windows.Forms.MessageBox]::Show($guideMsg, $guideTitle, [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
-            } catch {}
         } elseif ($out -match 'Warning: Activity not started') {
             & $adb -P 5038 -s $Serial shell monkey -p $package -c android.intent.category.LAUNCHER 1 2>&1 | Out-Null
         }
@@ -584,6 +601,9 @@ function Open-BathysApp([string]$Serial) {
         Center-EmulatorWindow $window.MainWindowHandle
         Set-EmulatorWindowVisible $window.MainWindowHandle $true
         (New-Object -ComObject WScript.Shell).AppActivate($window.Id) | Out-Null
+    }
+    if ($appNotInstalled) {
+        Start-FirstRunGuide
     }
 }
 
@@ -771,6 +791,7 @@ switch ($Action) {
         }
     }
     'StopFocal' {
+        Stop-FirstRunGuide
         Stop-ProjectAudio
         Stop-ProjectBridge
         if (-not @(Get-ProjectEmulator).Count) {
@@ -836,5 +857,133 @@ switch ($Action) {
         if ($Headless) { $arguments += @('-no-window', '-gpu', 'software', '-no-audio') }
         & $emulator @arguments
         if ($LASTEXITCODE) { throw 'Android Emulator exited with an error.' }
+    }
+    'ShowFirstRunGuide' {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        [System.Windows.Forms.Application]::EnableVisualStyles()
+
+        $bg = [System.Drawing.Color]::FromArgb(24, 26, 31)
+        $cardBg = [System.Drawing.Color]::FromArgb(35, 38, 46)
+        $fg = [System.Drawing.Color]::FromArgb(243, 244, 246)
+        $muted = [System.Drawing.Color]::FromArgb(209, 213, 219)
+        $accent = [System.Drawing.Color]::FromArgb(147, 197, 253)
+
+        $formTitle = StageMsg 'Focal & Naim 첫 실행 가이드' 'Focal & Naim 初回ガイド' 'Focal & Naim - Guide initial' 'Focal & Naim - Startguide' 'Focal & Naim First-Run Guide'
+        $headerText = StageMsg '처음 한 번만 따라 해 주세요' '初回のみ以下の手順で設定してください' 'Première configuration unique' 'Einmalige Ersteinrichtung' 'One-time first-run setup'
+        $stepsText = StageMsg `
+            "1. 열린 Google Play 스토어에 로그인한 뒤`r`n   'Focal & Naim' 공식 앱을 검색해 설치하세요.`r`n`r`n2. 설치 후 앱을 한 번 열어 약관 동의 및`r`n   블루투스(근처 기기) 권한을 허용하고,`r`n   [Skip] / [Use Existing Products](기존 제품 사용)를`r`n   눌러 메인 화면까지 들어가세요.`r`n`r`n3. 완료되면 에뮬레이터 창을 닫고(X), 바탕화면의`r`n   [Focal & Naim] 바로가기를 다시 실행하세요.`r`n   (설치 완료 후 다음 실행부터는 이 창이 뜨지 않습니다.)" `
+            "1. 開いた Google Play ストアにログインし、`r`n   「Focal & Naim」公式アプリを検索してインストールしてください。`r`n`r`n2. インストール後にアプリを一度開き、利用規約と`r`n   Bluetooth(付近のデバイス)権限を許可して、`r`n   [Skip] / [Use Existing Products] を押して`r`n   メイン画面まで進んでください。`r`n`r`n3. 完了したらエミュレーターを閉じ(X)、デスクトップの`r`n   [Focal & Naim] ショートカットを再起動してください。`r`n   (次回起動以降は表示されません。)" `
+            "1. Connectez-vous au Google Play Store, puis`r`n   recherchez et installez l'application officielle 'Focal & Naim'.`r`n`r`n2. Ouvrez l'app une fois, acceptez les conditions et`r`n   l'autorisation Bluetooth (appareils à proximité), puis`r`n   touchez [Skip] / [Use Existing Products]`r`n   jusqu'à l'écran principal.`r`n`r`n3. Fermez ensuite l'émulateur (X) et relancez le raccourci`r`n   [Focal & Naim] du Bureau.`r`n   (Ne s'affichera plus après l'installation.)" `
+            "1. Melden Sie sich im Google Play Store an und`r`n   installieren Sie die offizielle App 'Focal & Naim'.`r`n`r`n2. Öffnen Sie die App einmal, akzeptieren Sie die Bedingungen`r`n   und Bluetooth-Berechtigung (Geräte in der Nähe) und wählen Sie`r`n   [Skip] / [Use Existing Products] bis zum Hauptbildschirm.`r`n`r`n3. Schließen Sie den Emulator (X) und starten Sie`r`n   [Focal & Naim] vom Desktop erneut.`r`n   (Erscheint ab dem nächsten Start nicht mehr.)" `
+            "1. Sign in to the Google Play Store, then search for`r`n   and install the official 'Focal & Naim' app.`r`n`r`n2. Open the app once, accept the terms and Nearby Devices`r`n   (Bluetooth) permission, and tap [Skip] /`r`n   [Use Existing Products] to reach the main screen.`r`n`r`n3. Close the emulator window (X) and relaunch the`r`n   [Focal & Naim] Desktop shortcut.`r`n   (This guide won't appear again once installed.)"
+        $closeLabel = StageMsg '닫기' '閉じる' 'Fermer' 'Schließen' 'Close'
+
+        $form = New-Object System.Windows.Forms.Form
+        $form.Text = $formTitle
+        $form.ClientSize = New-Object System.Drawing.Size(390, 320)
+        $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+        $form.MaximizeBox = $false
+        $form.MinimizeBox = $true
+        $form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+        $form.BackColor = $bg
+        $form.ForeColor = $fg
+        $icoPath = Join-Path $runtime 'focal-naim.ico'
+        if (Test-Path -LiteralPath $icoPath) {
+            try { $form.Icon = New-Object System.Drawing.Icon($icoPath) } catch {}
+        }
+
+        $lblHead = New-Object System.Windows.Forms.Label
+        $lblHead.Text = $headerText
+        $lblHead.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
+        $lblHead.ForeColor = $accent
+        $lblHead.Location = New-Object System.Drawing.Point(18, 16)
+        $lblHead.Size = New-Object System.Drawing.Size(354, 26)
+        $form.Controls.Add($lblHead)
+
+        $card = New-Object System.Windows.Forms.Panel
+        $card.BackColor = $cardBg
+        $card.Location = New-Object System.Drawing.Point(16, 50)
+        $card.Size = New-Object System.Drawing.Size(358, 210)
+        $form.Controls.Add($card)
+
+        $lblBody = New-Object System.Windows.Forms.Label
+        $lblBody.Text = $stepsText
+        $lblBody.Font = New-Object System.Drawing.Font('Segoe UI', 9.2)
+        $lblBody.ForeColor = $muted
+        $lblBody.Location = New-Object System.Drawing.Point(14, 12)
+        $lblBody.Size = New-Object System.Drawing.Size(330, 186)
+        $card.Controls.Add($lblBody)
+
+        $btnClose = New-Object System.Windows.Forms.Button
+        $btnClose.Text = $closeLabel
+        $btnClose.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+        $btnClose.BackColor = [System.Drawing.Color]::FromArgb(55, 65, 81)
+        $btnClose.ForeColor = $fg
+        $btnClose.Location = New-Object System.Drawing.Point(284, 274)
+        $btnClose.Size = New-Object System.Drawing.Size(90, 30)
+        $btnClose.Add_Click({ $form.Close() })
+        $form.Controls.Add($btnClose)
+
+        # Position cleanly beside the emulator window if visible
+        $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $posX = [Math]::Max($wa.Left + 16, $wa.Right - $form.Width - 28)
+        $posY = $wa.Top + 60
+        try {
+            $emuWin = Get-Process | Where-Object { $_.MainWindowTitle -like "*Android Emulator - ${avdName}:*" -and $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+            if ($emuWin) {
+                if (-not ('BathysWin32.WindowHelper' -as [type])) {
+                    Add-Type -Namespace BathysWin32 -Name WindowHelper -MemberDefinition @'
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool GetWindowRect(System.IntPtr hWnd, out RECT lpRect);
+'@
+                }
+                $r = New-Object BathysWin32.WindowHelper+RECT
+                if ([BathysWin32.WindowHelper]::GetWindowRect($emuWin.MainWindowHandle, [ref]$r)) {
+                    $candidateX = $r.Right + 16
+                    if ($candidateX + $form.Width -le $wa.Right) {
+                        $posX = $candidateX
+                        $posY = [Math]::Max($wa.Top + 16, $r.Top)
+                    } elseif ($r.Left - $form.Width - 16 -ge $wa.Left) {
+                        $posX = $r.Left - $form.Width - 16
+                        $posY = [Math]::Max($wa.Top + 16, $r.Top)
+                    }
+                }
+            }
+        } catch {}
+        $form.Location = New-Object System.Drawing.Point($posX, $posY)
+
+        # Auto-close guide once the project emulator exits after having started
+        $sawEmulator = (@(Get-ProjectEmulator).Count -gt 0)
+        $timer = New-Object System.Windows.Forms.Timer
+        $timer.Interval = 2000
+        $timer.Add_Tick({
+            $running = (@(Get-ProjectEmulator).Count -gt 0)
+            if ($running) { $script:guideSawEmu = $true }
+            elseif ($script:guideSawEmu) {
+                $timer.Stop()
+                $form.Close()
+            }
+        })
+        $script:guideSawEmu = $sawEmulator
+        $timer.Start()
+
+        $form.Add_Shown({
+            try {
+                if (-not ('BathysWin32.GuideWinHelper' -as [type])) {
+                    Add-Type -Namespace BathysWin32 -Name GuideWinHelper -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+'@
+                }
+                [void][BathysWin32.GuideWinHelper]::ShowWindow($form.Handle, 5)
+            } catch {}
+            $form.Activate()
+        })
+        [void]$form.ShowDialog()
+        $timer.Dispose()
+        $form.Dispose()
     }
 }

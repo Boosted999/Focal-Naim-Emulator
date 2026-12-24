@@ -3,7 +3,7 @@
 # Focal & Naim Portable (Bathys OG PC Control)
 
 > [!WARNING]
-> **Version Bêta (`v0.1.1 Beta`)**
+> **Version Bêta (`v0.1.2 Beta`)**
 > - **Outil non officiel · Avertissement** : projet indépendant non affilié à Focal ou Naim, fourni **en l’état (AS-IS)** sans garantie. L’utilisation se fait à vos propres risques et sous votre seule responsabilité.
 > - **Évitez les appuis répétés rapides** : en raison du passage par l’émulateur Android + relais BLE et de la confirmation aller-retour du Bathys (écriture → accusé → rafraîchissement), une légère latence existe. **Évitez d’appuyer frénétiquement sur les boutons LED / ANC / EQ — laissez environ 0,5 à 1 seconde entre chaque appui.**
 > - **Bluetooth recommandé** : **Bluetooth 5.0+** recommandé. Avec un mini dongle USB Bluetooth (ex. Realtek RTL8761B), privilégiez un **port USB 2.0 (noir) en façade** pour éviter les interférences 2,4 GHz de l’USB 3.0.
@@ -36,8 +36,11 @@ Utilisez l’application Android officielle **Focal & Naim** sur Windows pour pi
    - **Préparez le Bathys AVANT de lancer le raccourci** : passez le commutateur sur **ON (mode Bluetooth)** (le Bluetooth est coupé en mode USB-DAC), et désactivez temporairement le Bluetooth du smartphone ou fermez l’application mobile Focal & Naim afin de libérer la connexion BLE unique. *(Allumer le casque en cours de démarrage peut faire manquer la détection initiale.)*
    - Au premier lancement (tant que l’application officielle n’est pas installée), l’émulateur ouvre automatiquement la page officielle **Focal & Naim** sur Google Play.
    - *Remarque* : le pare-feu Windows peut afficher une alerte pour `adb.exe` au premier lancement. Celui-ci communique uniquement en local (`127.0.0.1:5038`) : cliquer sur **Autoriser** ou **Annuler** fonctionne tout aussi bien.
-3. **Connectez-vous à Google Play et installez l’application officielle (une seule fois)**
-   - Par la suite, un simple double-clic sur **`Focal & Naim`** démarre Android, connecte le Bathys en BLE et ouvre l’application automatiquement.
+3. **Connexion Google Play, installation et première ouverture (une seule fois)**
+   - Au premier lancement (tant que l’application n’est pas installée), un **mini-guide flottant** s’ouvre à côté de l’émulateur. *(Il ne réapparaît plus une fois l’application installée.)*
+   - ① Connectez-vous au Google Play Store, puis recherchez et installez l’application officielle **`Focal & Naim`**.
+   - ② Ouvrez l’application une fois, acceptez les **conditions et l’autorisation Bluetooth (appareils à proximité)**, puis sélectionnez **`[Skip]` / `[Use Existing Products]`** jusqu’à l’écran principal.
+   - ③ Fermez ensuite la fenêtre de l’émulateur (`X`) et relancez le raccourci **`Focal & Naim`** du Bureau. Les démarrages suivants sont entièrement automatiques.
 
 ---
 

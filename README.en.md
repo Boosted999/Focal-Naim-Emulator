@@ -3,7 +3,7 @@
 # Focal & Naim Portable (Bathys OG PC Control)
 
 > [!WARNING]
-> **Beta Release (`v0.1.1 Beta`)**
+> **Beta Release (`v0.1.2 Beta`)**
 > - **Unofficial tool · Disclaimer**: Independent unofficial project not affiliated with Focal or Naim, provided **AS-IS** with no warranty. You are solely responsible for any device or warranty issues arising from use (use at your own risk).
 > - **Avoid rapid button mashing**: Because commands travel through the Android Emulator + BLE relay and wait for Bathys round-trip confirmation (write → ack → state refresh), there is slight input latency. **Avoid rapidly mashing LED / ANC / EQ buttons — wait ~0.5–1 second between taps.**
 > - **Recommended Bluetooth setup**: **Bluetooth 5.0+** recommended. If using a compact USB Bluetooth dongle (e.g. Realtek RTL8761B), plug it into a **front USB 2.0 (black) port** to avoid USB 3.0 2.4GHz interference.
@@ -36,8 +36,11 @@ Use the official **Focal & Naim** Android app on Windows to control your physica
    - **Prepare Bathys BEFORE launching**: Switch Bathys to **ON (Bluetooth mode)** first (Bluetooth is off in USB-DAC mode), and temporarily turn off phone Bluetooth or close the mobile Focal & Naim app so the phone isn't holding the single BLE slot. *(Turning Bathys on mid-launch may miss the initial discovery window and fail to connect.)*
    - On first run (when the official app isn't installed yet), the emulator automatically opens the official **Focal & Naim** page on Google Play.
    - *Note*: Windows Firewall may show an alert for `adb.exe` on first launch. It only communicates over local loopback (`127.0.0.1:5038`), so clicking either **Allow** or **Cancel** works fine.
-3. **Sign in to Google Play and install the official app (one-time)**
-   - From the next launch onward, double-clicking **`Focal & Naim`** automatically boots Android, connects to Bathys over BLE, and opens the official app.
+3. **Google Play sign-in, install, and one-time app onboarding**
+   - On first run (while the app is not installed yet), a **floating first-run mini-guide** opens beside the emulator so you can follow along. *(It stops appearing automatically once installed.)*
+   - ① Sign in to Google Play, then search for and install the official **`Focal & Naim`** app.
+   - ② Open the app once, accept the **terms and Nearby Devices (Bluetooth) permission**, and select **`[Skip]` / `[Use Existing Products]`** to reach the main screen.
+   - ③ Close the emulator window (`X`) and relaunch the Desktop **`Focal & Naim`** shortcut. From the next launch onward, Android boot, BLE connection, and app launch all run automatically.
 
 ---
 
