@@ -2,8 +2,9 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
-> [!NOTE]
+> [!WARNING]
 > **Beta Release (`v0.1.1 Beta`)**
+> - **Unofficial tool · Disclaimer**: Independent unofficial project not affiliated with Focal or Naim, provided **AS-IS** with no warranty. You are solely responsible for any device or warranty issues arising from use (use at your own risk).
 > - **Avoid rapid button mashing**: Because commands travel through the Android Emulator + BLE relay and wait for Bathys round-trip confirmation (write → ack → state refresh), there is slight input latency. **Avoid rapidly mashing LED / ANC / EQ buttons — wait ~0.5–1 second between taps.**
 > - **Recommended Bluetooth setup**: **Bluetooth 5.0+** recommended. If using a compact USB Bluetooth dongle (e.g. Realtek RTL8761B), plug it into a **front USB 2.0 (black) port** to avoid USB 3.0 2.4GHz interference.
 

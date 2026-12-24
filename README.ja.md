@@ -2,8 +2,9 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
-> [!NOTE]
+> [!WARNING]
 > **ベータ版 (`v0.1.1 Beta`)**
+> - **非公式ツール・免責事項**: Focal / Naim とは無関係の個人制作による非公式プロジェクトであり、**無保証 (AS-IS)** で提供されます。使用に伴う機器の不具合や保証については自己責任となります (Use at your own risk)。
 > - **ボタンの連打はお控えください**: Android エミュレーター＋BLE 中継および Bathys 本体の応答処理（送信→確認→状態再取得）の特性上、わずかな入力遅延があります。**LED・ANC・EQ ボタンは素早く連打せず、0.5〜1秒ほど間隔を空けて操作してください。**
 > - **推奨 Bluetooth 環境**: **Bluetooth 5.0 以上**を推奨します。小型 USB Bluetooth ドングル（Realtek RTL8761B 等）をお使いの場合、USB 3.0 の電波干渉を避けるため**前面の USB 2.0（黒色）ポート**への接続を推奨します。
 
