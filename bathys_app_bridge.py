@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 
 from bumble import a2dp, att, avdtp, core, gatt, hci, hfp, rfcomm
 from bumble.device import Device, DeviceConfiguration
@@ -155,6 +156,15 @@ def clear_bridge_error(state_dir: Path | None) -> None:
         pass
 
 
+async def _safe_disconnect(client) -> None:
+    if client is None:
+        return
+    try:
+        await asyncio.wait_for(client.disconnect(), timeout=2.0)
+    except Exception:
+        pass
+
+
 class GaiaRelay:
     def __init__(self, physical, virtual, expected_metadata=None, on_address_update=None, state_dir=None):
         self.physical = physical
@@ -163,6 +173,10 @@ class GaiaRelay:
         self._on_address_update = on_address_update
         self._state_dir = state_dir
         self._ble = None
+        self._write_with_response = True
+        self._keepalive_task = None
+        self._last_ble_tx = 0.0
+        self._pending_keepalive_replies = 0
         self._guest = None
         self._rfcomm_dlc = None
         self._lock = asyncio.Lock()
@@ -187,51 +201,60 @@ class GaiaRelay:
 
         if self._ble is None or not self._ble.is_connected:
             target = self.physical
-            if target is None or isinstance(target, str):
-                try:
-                    found_dev, _, _ = await find_physical_bathys(
-                        timeout=scan_timeout, expected_metadata=self._expected_metadata
-                    )
-                    target = found_dev
-                    self.physical = found_dev
-                    print(f"Discovered Bathys BLE at {found_dev.address}.", flush=True)
-                    if self._on_address_update is not None:
-                        self._on_address_update(found_dev.address)
-                except Exception as scan_err:
-                    if not isinstance(target, str):
-                        raise
-                    print(
-                        f"Initial Bathys BLE scan failed ({type(scan_err).__name__}); falling back to cached address {target}.",
-                        flush=True,
-                    )
+            try:
+                found_dev, _, _ = await find_physical_bathys(
+                    timeout=scan_timeout, expected_metadata=self._expected_metadata
+                )
+                target = found_dev
+                self.physical = found_dev
+                print(f"Discovered Bathys BLE at {found_dev.address}.", flush=True)
+                if self._on_address_update is not None:
+                    self._on_address_update(found_dev.address)
+                await asyncio.sleep(0.3)
+            except Exception as scan_err:
+                if target is None:
+                    raise
+                print(
+                    f"Initial Bathys BLE scan failed ({type(scan_err).__name__}); falling back to cached target.",
+                    flush=True,
+                )
             last_error = None
             for attempt in range(max_attempts):
-                use_cache = (attempt == 0)
-                connect_timeout = 8 if isinstance(target, str) else 20
+                connect_timeout = 8 if attempt == 0 else 15
                 client = BleakClient(
-                    target, timeout=connect_timeout, winrt={"use_cached_services": use_cache}
+                    target,
+                    services=[GAIA_SERVICE],
+                    timeout=connect_timeout,
+                    winrt={"use_cached_services": False},
                 )
                 try:
                     await client.connect()
+                    await asyncio.sleep(0.25)
                     if client.services.get_service(GAIA_SERVICE) is None:
                         raise RuntimeError("The real Bathys GAIA service was not found.")
+                    cmd_char = client.services.get_characteristic(GAIA_COMMAND)
+                    cmd_props = getattr(cmd_char, "properties", None) if cmd_char else None
+                    self._write_with_response = ("write" in cmd_props) if cmd_props else True
                     loop = asyncio.get_running_loop()
-                    await client.start_notify(
-                        GAIA_RESPONSE,
-                        lambda _sender, data: loop.call_soon_threadsafe(
-                            self._queue.put_nowait, bytes(data)
-                        ),
-                    )
+
+                    def on_notify(_sender, data):
+                        pkt = bytes(data)
+                        if self._pending_keepalive_replies > 0 and pkt.startswith(b"\x00\x0a\x83\x00"):
+                            self._pending_keepalive_replies -= 1
+                            return
+                        loop.call_soon_threadsafe(self._queue.put_nowait, pkt)
+
+                    await client.start_notify(GAIA_RESPONSE, on_notify)
                     self._ble = client
+                    self._last_ble_tx = time.monotonic()
+                    self._pending_keepalive_replies = 0
+                    self._start_keepalive()
                     clear_bridge_error(self._state_dir)
                     print("Physical Bathys BLE opened for the official app.", flush=True)
                     return self._ble
                 except BaseException as error:
                     last_error = error
-                    try:
-                        await client.disconnect()
-                    except Exception:
-                        pass
+                    await _safe_disconnect(client)
                     if attempt + 1 < max_attempts:
                         await asyncio.sleep(0.8)
                         try:
@@ -242,6 +265,7 @@ class GaiaRelay:
                             print(f"Discovered Bathys BLE at {target.address}.", flush=True)
                             if self._on_address_update is not None:
                                 self._on_address_update(target.address)
+                            await asyncio.sleep(0.3)
                         except Exception as scan_err:
                             print(
                                 f"Bathys BLE rescan failed: {type(scan_err).__name__}: {scan_err}",
@@ -250,6 +274,57 @@ class GaiaRelay:
                             raise last_error
             raise last_error
         return self._ble
+
+    def _stop_keepalive(self):
+        task = self._keepalive_task
+        self._keepalive_task = None
+        if task is not None and not task.done():
+            task.cancel()
+
+    def _start_keepalive(self):
+        if self._keepalive_task is not None and not self._keepalive_task.done():
+            return
+
+        async def keepalive_loop():
+            ping = bytes.fromhex("000a0300")  # Read-only GAIA Get API Version
+            try:
+                while True:
+                    await asyncio.sleep(2.5)
+                    if self._ble is None or not self._ble.is_connected:
+                        return
+                    if (time.monotonic() - self._last_ble_tx) < 6.0:
+                        continue
+                    async with self._lock:
+                        if self._ble is None or not self._ble.is_connected:
+                            return
+                        if (time.monotonic() - self._last_ble_tx) < 6.0:
+                            continue
+                        self._pending_keepalive_replies += 1
+                        try:
+                            await asyncio.wait_for(
+                                self._ble.write_gatt_char(
+                                    GAIA_COMMAND, ping, response=self._write_with_response
+                                ),
+                                timeout=2.5,
+                            )
+                            self._last_ble_tx = time.monotonic()
+                        except Exception:
+                            self._pending_keepalive_replies = max(0, self._pending_keepalive_replies - 1)
+                            return
+            except asyncio.CancelledError:
+                return
+            except Exception:
+                return
+
+        self._keepalive_task = asyncio.create_task(keepalive_loop())
+
+    async def prewarm(self):
+        try:
+            async with self._lock:
+                if self._ble is None or not self._ble.is_connected:
+                    await self._ensure_ble(max_attempts=1, scan_timeout=8)
+        except Exception as error:
+            print(f"BLE pre-warm skipped ({type(error).__name__}); will connect on app open.", flush=True)
 
     async def connect(self, guest):
         if self._guest is not None and self._guest is not guest:
@@ -262,11 +337,21 @@ class GaiaRelay:
 
     def attach_rfcomm(self, dlc):
         parser = BredrGaiaParser()
+        first_pdu = True
+        while not self._queue.empty():
+            try:
+                self._queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
         self._rfcomm_dlc = dlc
         print("Android official app connected to GAIA RFCOMM.", flush=True)
 
         def on_data(data):
+            nonlocal first_pdu
             for pdu in parser.feed(data):
+                if first_pdu:
+                    first_pdu = False
+                    print(f"First GAIA RFCOMM PDU received: {pdu[:4].hex()} (len={len(pdu)})", flush=True)
                 asyncio.create_task(self.forward_rfcomm_pdu(dlc, pdu))
 
         def on_close():
@@ -298,18 +383,22 @@ class GaiaRelay:
                     return
                 try:
                     client = await self._ensure_ble()
-                    await client.write_gatt_char(GAIA_COMMAND, pdu, response=True)
+                    await asyncio.wait_for(
+                        client.write_gatt_char(
+                            GAIA_COMMAND, pdu, response=self._write_with_response
+                        ),
+                        timeout=4.0,
+                    )
+                    self._last_ble_tx = time.monotonic()
                     print(f"RFCOMM->BLE {pdu[:4].hex()} (len={len(pdu)})", flush=True)
                     return
                 except Exception as error:
                     if attempt == 0:
-                        if self._ble is not None:
-                            try:
-                                await self._ble.disconnect()
-                            except Exception:
-                                pass
-                            self._ble = None
                         print(f"RFCOMM->BLE retry ({pdu[:4].hex()}): {type(error).__name__}: {error}", flush=True)
+                        stale = self._ble
+                        self._ble = None
+                        self.physical = None
+                        await _safe_disconnect(stale)
                         await asyncio.sleep(0.8)
                     else:
                         print(f"RFCOMM->BLE error ({pdu[:4].hex()}): {type(error).__name__}: {error}", flush=True)
@@ -332,13 +421,14 @@ class GaiaRelay:
             if guest is None and dlc is None:
                 self._guest = None
                 self._rfcomm_dlc = None
-            if self._guest is None and self._rfcomm_dlc is None:
+            if guest is None and dlc is None:
+                self._stop_keepalive()
                 if self._ble and self._ble.is_connected:
-                    try:
-                        await self._ble.disconnect()
-                    except Exception:
-                        pass
+                    await _safe_disconnect(self._ble)
                 self._ble = None
+            elif self._guest is None and self._rfcomm_dlc is None:
+                if self._ble and self._ble.is_connected:
+                    self._start_keepalive()
 
     async def write_command(self, guest, value):
         if not can_forward(value):
@@ -348,7 +438,13 @@ class GaiaRelay:
         try:
             async with self._lock:
                 client = await self.connect(guest)
-                await client.write_gatt_char(GAIA_COMMAND, value, response=True)
+                await asyncio.wait_for(
+                    client.write_gatt_char(
+                        GAIA_COMMAND, value, response=self._write_with_response
+                    ),
+                    timeout=4.0,
+                )
+                self._last_ble_tx = time.monotonic()
             print(f"BLE->BLE {value[:4].hex()} (len={len(value)})", flush=True)
         except Exception as error:
             print(f"Unable to forward the official-app query: {type(error).__name__}", flush=True)
@@ -404,6 +500,7 @@ def expose_guest_profiles(virtual, relay):
 
     def on_hfp_dlc(dlc):
         print("Android guest opened HFP Hands-Free channel.", flush=True)
+        asyncio.create_task(relay.prewarm())
         protocol = hfp.HfProtocol(dlc, hf_config)
 
         async def run_hfp():
@@ -502,24 +599,14 @@ async def run(port, state_dir, seconds):
         )
         print(f"Bridge ready (virtual Classic={address}). Pair Focal Bathys in Android Bluetooth settings, then open the official app.", flush=True)
         forwarding = asyncio.create_task(relay.relay_notifications())
-
-        async def prewarm_ble():
-            try:
-                async with relay._lock:
-                    await relay._ensure_ble(max_attempts=1, scan_timeout=8)
-            except Exception as error:
-                print(f"BLE pre-warm skipped ({type(error).__name__}); will connect on app open.", flush=True)
-
-        prewarm = asyncio.create_task(prewarm_ble())
         try:
             if seconds > 0:
                 await asyncio.sleep(seconds)
             else:
                 await asyncio.Future()
         finally:
-            prewarm.cancel()
             forwarding.cancel()
-            await asyncio.gather(prewarm, forwarding, return_exceptions=True)
+            await asyncio.gather(forwarding, return_exceptions=True)
             await relay.disconnect()
             await virtual.power_off()
 

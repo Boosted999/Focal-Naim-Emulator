@@ -2,9 +2,10 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
-> [!WARNING]
-> **現在アップデート作業中です。**
-> 初回起動時の自動ペアリングおよび一部 USB Bluetooth ドングルとの互換性改善を行っています。検証が完了次第、まもなくアップデートを公開予定です。
+> [!NOTE]
+> **ベータ版 (`v0.1 Beta`)**
+> - **ボタンの連打はお控えください**: Android エミュレーター＋BLE 中継および Bathys 本体の応答処理（送信→確認→状態再取得）の特性上、わずかな入力遅延があります。**LED・ANC・EQ ボタンは素早く連打せず、0.5〜1秒ほど間隔を空けて操作してください。**
+> - **推奨 Bluetooth 環境**: **Bluetooth 5.0 以上**を推奨します。小型 USB Bluetooth ドングル（Realtek RTL8761B 等）をお使いの場合、USB 3.0 の電波干渉を避けるため**前面の USB 2.0（黒色）ポート**への接続を推奨します。
 
 Windows PCで**WinUSBドライバーの置き換えやエミュレーター専用パススルー用ドングルなしに**、PCの標準Windows Bluetooth（内蔵または汎用USBアダプター、BLE）のまま実機の **Focal Bathys (OG)** を公式 **Focal & Naim** Androidアプリから操作できる**完全隔離型ポータブルパッケージ**です。
 

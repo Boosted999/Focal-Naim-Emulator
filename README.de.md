@@ -2,9 +2,10 @@
 
 # Focal & Naim Portable (Bathys OG PC Control)
 
-> [!WARNING]
-> **Update in Arbeit.**
-> Das automatische Erst-Pairing und die Kompatibilität mit bestimmten USB-Bluetooth-Dongles werden derzeit verbessert. Ein Update wird veröffentlicht, sobald die Tests abgeschlossen sind.
+> [!NOTE]
+> **Beta-Version (`v0.1 Beta`)**
+> - **Kein schnelles Mehrfachklicken**: Durch den Android-Emulator + BLE-Relay und die Rückbestätigung des Bathys (Senden → Bestätigung → Statusabruf) entsteht eine leichte Eingabeverzögerung. **Drücken Sie LED-, ANC- und EQ-Tasten nicht hektisch hintereinander, sondern lassen Sie ca. 0,5–1 Sekunde Pause dazwischen.**
+> - **Empfohlenes Bluetooth-Setup**: **Bluetooth 5.0+** empfohlen. Bei kompakten USB-Bluetooth-Dongles (z. B. Realtek RTL8761B) empfiehlt sich ein **Front-USB-2.0-Anschluss (schwarz)**, um 2,4-GHz-Störungen durch USB 3.0 zu vermeiden.
 
 Steuern Sie Ihren **Focal Bathys (OG)** unter Windows mit der offiziellen **Focal & Naim** Android-App über das normale Windows-Bluetooth Ihres PCs (integriert oder regulärer USB-BT-Adapter, BLE) — **ohne WinUSB-Treiberwechsel und ohne speziellen Emulator-Passthrough-Dongle**.
 

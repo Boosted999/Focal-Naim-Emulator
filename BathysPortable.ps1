@@ -196,9 +196,15 @@ function Start-ProjectAudio([string]$Serial) {
             '--no-control',
             '--audio-source=playback',
             '--audio-codec=raw',
-            '--audio-buffer=80'
+            '--audio-buffer=180',
+            '--audio-output-buffer=20'
         )
-        Start-Process -FilePath $scrcpyExe -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $outLog -RedirectStandardError $errLog | Out-Null
+        $audioProc = Start-Process -FilePath $scrcpyExe -ArgumentList $args -WindowStyle Hidden -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+        try {
+            if ($audioProc -and -not $audioProc.HasExited) {
+                $audioProc.PriorityClass = 'AboveNormal'
+            }
+        } catch {}
     } finally {
         $env:ADB = $prevAdbEnv
     }
@@ -334,7 +340,7 @@ function Ensure-BathysGuestPairedAndConnected([string]$Serial) {
 
         # If already bonded, wait briefly in case Android's native boot auto-connect is finishing HFP SLC
         if ($isBonded) {
-            $nativeDeadline = [DateTime]::UtcNow.AddSeconds(2)
+            $nativeDeadline = [DateTime]::UtcNow.AddSeconds(5)
             while ([DateTime]::UtcNow -lt $nativeDeadline) {
                 if (Test-BathysHfpConnected $Serial) { return }
                 Start-Sleep -Milliseconds 400
@@ -343,17 +349,39 @@ function Ensure-BathysGuestPairedAndConnected([string]$Serial) {
 
         & $adb -P 5038 -s $Serial shell am task lock stop 2>$null | Out-Null
         & $adb -P 5038 -s $Serial shell am start -a android.settings.BLUETOOTH_SETTINGS 2>&1 | Out-Null
-        Start-Sleep -Seconds 1
 
         if (-not $isBonded) {
-            if (Tap-GuestText $Serial @('Pair new device', '새 기기 페어링', '新しいデバイスとペア設定する', 'Associer un nouvel appareil', 'Neues Gerät koppeln')) {
-                $scanDeadline = [DateTime]::UtcNow.AddSeconds(12)
-                while ([DateTime]::UtcNow -lt $scanDeadline) {
-                    if (Tap-GuestText $Serial 'Focal Bathys') { break }
-                    Start-Sleep -Seconds 2
+            $pairNewLabels = @('Pair new device', '새 기기 페어링', '新しいデバイスとペア設定する', 'Associer un nouvel appareil', 'Neues Gerät koppeln')
+            $pairConfirmLabels = @('Pair', '페어링', 'ペア設定', 'Associer', 'Koppeln')
+
+            $pairNewTapped = $false
+            $pairNewDeadline = [DateTime]::UtcNow.AddSeconds(10)
+            while ([DateTime]::UtcNow -lt $pairNewDeadline) {
+                if (Tap-GuestText $Serial $pairNewLabels) {
+                    $pairNewTapped = $true
+                    break
                 }
-                Start-Sleep -Seconds 2
-                Tap-GuestText $Serial @('Pair', '페어링', 'ペア設定', 'Associer', 'Koppeln') | Out-Null
+                Start-Sleep -Milliseconds 500
+            }
+
+            if ($pairNewTapped) {
+                $bathysTapped = $false
+                $scanDeadline = [DateTime]::UtcNow.AddSeconds(15)
+                while ([DateTime]::UtcNow -lt $scanDeadline) {
+                    if (Tap-GuestText $Serial 'Focal Bathys') {
+                        $bathysTapped = $true
+                        break
+                    }
+                    Start-Sleep -Seconds 1
+                }
+
+                if ($bathysTapped) {
+                    $confirmDeadline = [DateTime]::UtcNow.AddSeconds(10)
+                    while ([DateTime]::UtcNow -lt $confirmDeadline) {
+                        if (Tap-GuestText $Serial $pairConfirmLabels) { break }
+                        Start-Sleep -Milliseconds 500
+                    }
+                }
             }
         } else {
             $bondedBathysMatches = [regex]::Matches($btDump, '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\s+\[[^\]]+\].*Focal Bathys')
@@ -527,15 +555,25 @@ function Open-BathysApp([string]$Serial) {
         & $adb -P 5038 -s $Serial shell "settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put system sound_effects_enabled 0; settings put system lockscreen_sounds_enabled 0; cmd media_session volume --stream 3 --set 15" 2>$null | Out-Null
         $out = (& $adb -P 5038 -s $Serial shell am start -W -f 0x10200000 -n $component 2>&1) -join "`n"
         $launchCode = $LASTEXITCODE
-        if ($launchCode -ne 0 -or $out -match 'Error type 3|does not exist') {
+        $appNotInstalled = ($launchCode -ne 0 -or $out -match 'Error type 3|does not exist')
+        if ($appNotInstalled) {
             & $adb -P 5038 -s $Serial shell am start -W -a android.intent.action.VIEW -d "market://details?id=$package" -p com.android.vending 2>&1 | Out-Null
             $launchCode = $LASTEXITCODE
+            try {
+                Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+                $guideMsg = StageMsg `
+                    "처음 실행입니다.`r`n`r`n1. 열린 Google Play 스토어에 로그인하세요.`r`n2. 'Focal & Naim' 공식 앱을 설치하세요.`r`n3. 설치가 끝나면 에뮬레이터 창을 닫고(X), 바탕화면의 [Focal & Naim] 바로가기를 다시 실행하세요." `
+                    "初回起動です。`r`n`r`n1. 開いた Google Play ストアにログインしてください。`r`n2. 「Focal & Naim」公式アプリをインストールしてください。`r`n3. 完了したらエミュレーターを閉じ(X)、デスクトップの [Focal & Naim] ショートカットを再起動してください。" `
+                    "Premier lancement.`r`n`r`n1. Connectez-vous au Google Play Store qui vient de s'ouvrir.`r`n2. Installez l'application officielle 'Focal & Naim'.`r`n3. Une fois installée, fermez l'émulateur (X) et relancez le raccourci [Focal & Naim] du Bureau." `
+                    "Erster Start.`r`n`r`n1. Melden Sie sich im geöffneten Google Play Store an.`r`n2. Installieren Sie die offizielle App 'Focal & Naim'.`r`n3. Schließen Sie danach den Emulator (X) und starten Sie die Desktop-Verknüpfung [Focal & Naim] erneut." `
+                    "First-time setup.`r`n`r`n1. Sign in to the Google Play Store window that just opened.`r`n2. Install the official 'Focal & Naim' app.`r`n3. Once installed, close the emulator window (X) and relaunch the [Focal & Naim] Desktop shortcut."
+                $guideTitle = StageMsg 'Focal & Naim 첫 실행 안내' 'Focal & Naim 初回案内' 'Focal & Naim - Première configuration' 'Focal & Naim - Ersteinrichtung' 'Focal & Naim First-Time Setup'
+                [void][System.Windows.Forms.MessageBox]::Show($guideMsg, $guideTitle, [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
+            } catch {}
         } elseif ($out -match 'Warning: Activity not started') {
             & $adb -P 5038 -s $Serial shell monkey -p $package -c android.intent.category.LAUNCHER 1 2>&1 | Out-Null
         }
-        if ($launchCode -eq 0 -and -not ($out -match 'Error type 3|does not exist')) {
-            Pin-BathysApp $Serial
-        }
+        # Keep app unpinned so Focal/Mimi OAuth browser login and Bluetooth settings are never blocked.
     } finally {
         $ErrorActionPreference = $prevErrorAction
     }
